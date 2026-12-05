@@ -28,10 +28,11 @@ img{width:100%;border-radius:18px;margin:6px 0 18px}
 <li>Cài app miễn phí <b>Scriptable</b>:<a class="btn alt" href="https://apps.apple.com/app/scriptable/id1405459188">Mở App Store</a></li>
 <li>Bấm nút dưới để chép mã widget:<button class="btn" id="copy">Sao chép mã widget</button><p id="ok"></p></li>
 <li>Mở <b>Scriptable</b>, bấm dấu <b>+</b> góc trên bên phải, giữ vào vùng trống rồi chọn <b>Dán</b>. Bấm vào chữ <b>Untitled Script</b> ở trên cùng, đổi tên thành <b>Lịch Kiếm Lai</b>, bấm <b>Done</b>.</li>
-<li>Bấm vào script <b>Lịch Kiếm Lai</b> một lần để xem thử. Lần đầu cần có mạng để tải tranh tháng.</li>
+<li>Bấm vào script <b>Lịch Kiếm Lai</b> một lần, chọn <b>Xem thử widget vừa</b>. Lần đầu cần có mạng để tải tranh tháng.</li>
 <li>Ra màn hình chính, giữ vào chỗ trống đến khi các biểu tượng rung, bấm <b>Sửa</b> → <b>Thêm tiện ích</b>, tìm <b>Scriptable</b>, chọn cỡ <b>vừa</b> (giống lịch tháng) rồi <b>Thêm tiện ích</b>.</li>
 <li>Giữ vào widget vừa thêm → <b>Sửa tiện ích</b> → mục <b>Script</b> chọn <b>Lịch Kiếm Lai</b>. Xong.</li>
 </ol>
+<p>Bấm vào widget sẽ mở lịch toàn màn hình ngay trong Scriptable. Sự kiện riêng thêm ở đó được lưu riêng, không chung với biểu tượng lịch trên màn hình chính.</p>
 <p>Màn hình khóa: giữ vào màn hình khóa → <b>Tùy chỉnh</b> → chọn ô tiện ích → <b>Scriptable</b>, rồi chọn script <b>Lịch Kiếm Lai</b> như trên.</p>
 <p><a href="./">← Về Lịch Kiếm Lai</a> · <a href="LichKiemLai.js" download>Tải file mã</a></p>
 <textarea id="code" readonly>// Variables used by Scriptable.
@@ -326,31 +327,39 @@ function lockWidget(w, fam) {
   b.font = Font.systemFont(11); b.lineLimit = 2;
 }
 
+// Bấm vào widget: Scriptable chạy lại script này với ?open=1 và mở lịch toàn màn hình.
+const OPEN_URL = 'scriptable:///run/' + encodeURIComponent(Script.name()) + '?open=1';
+async function openCalendar() {
+  const wv = new WebView();
+  await wv.loadURL(SITE);
+  await wv.present(true);
+}
 const fam = config.widgetFamily || 'medium';
 const w = new ListWidget();
 const next = new Date(Y, M - 1, D + 1, 0, 0, 5);
 w.refreshAfterDate = next; // sang ngày mới thì vẽ lại
+w.url = OPEN_URL;
 if (fam.indexOf('accessory') === 0) lockWidget(w, fam);
 else {
   w.setPadding(0, 0, 0, 0);
-  w.url = SITE;
   const img = await monthImage();
   w.backgroundImage = fam === 'small' ? drawSmall(img) : fam === 'medium' ? drawMedium(img) : drawLarge(img);
 }
 
 if (config.runsInWidget) Script.setWidget(w);
+else if (args.queryParameters &amp;&amp; args.queryParameters.open) await openCalendar();
 else {
-  // Chạy trong app: chọn cỡ để xem thử.
+  // Chạy trong app: mở lịch, hoặc chọn cỡ để xem thử widget.
   const al = new Alert();
   al.title = 'Lịch Kiếm Lai';
-  al.message = 'Xem thử widget cỡ nào?';
-  ['Nhỏ', 'Vừa', 'Lớn'].forEach(function (s) { al.addAction(s); });
+  ['Xem thử widget nhỏ', 'Xem thử widget vừa', 'Xem thử widget lớn', 'Mở lịch'].forEach(function (s) { al.addAction(s); });
   al.addCancelAction('Đóng');
   const pick = await al.presentSheet();
-  if (pick &gt;= 0) {
+  if (pick === 3) await openCalendar();
+  else if (pick &gt;= 0) {
     const pw = new ListWidget();
     pw.setPadding(0, 0, 0, 0);
-    pw.url = SITE;
+    pw.url = OPEN_URL;
     const img = await monthImage();
     pw.backgroundImage = [drawSmall, drawMedium, drawLarge][pick](img);
     await [pw.presentSmall, pw.presentMedium, pw.presentLarge][pick].call(pw);

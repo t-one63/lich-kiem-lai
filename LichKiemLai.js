@@ -290,31 +290,39 @@ function lockWidget(w, fam) {
   b.font = Font.systemFont(11); b.lineLimit = 2;
 }
 
+// Bấm vào widget: Scriptable chạy lại script này với ?open=1 và mở lịch toàn màn hình.
+const OPEN_URL = 'scriptable:///run/' + encodeURIComponent(Script.name()) + '?open=1';
+async function openCalendar() {
+  const wv = new WebView();
+  await wv.loadURL(SITE);
+  await wv.present(true);
+}
 const fam = config.widgetFamily || 'medium';
 const w = new ListWidget();
 const next = new Date(Y, M - 1, D + 1, 0, 0, 5);
 w.refreshAfterDate = next; // sang ngày mới thì vẽ lại
+w.url = OPEN_URL;
 if (fam.indexOf('accessory') === 0) lockWidget(w, fam);
 else {
   w.setPadding(0, 0, 0, 0);
-  w.url = SITE;
   const img = await monthImage();
   w.backgroundImage = fam === 'small' ? drawSmall(img) : fam === 'medium' ? drawMedium(img) : drawLarge(img);
 }
 
 if (config.runsInWidget) Script.setWidget(w);
+else if (args.queryParameters && args.queryParameters.open) await openCalendar();
 else {
-  // Chạy trong app: chọn cỡ để xem thử.
+  // Chạy trong app: mở lịch, hoặc chọn cỡ để xem thử widget.
   const al = new Alert();
   al.title = 'Lịch Kiếm Lai';
-  al.message = 'Xem thử widget cỡ nào?';
-  ['Nhỏ', 'Vừa', 'Lớn'].forEach(function (s) { al.addAction(s); });
+  ['Xem thử widget nhỏ', 'Xem thử widget vừa', 'Xem thử widget lớn', 'Mở lịch'].forEach(function (s) { al.addAction(s); });
   al.addCancelAction('Đóng');
   const pick = await al.presentSheet();
-  if (pick >= 0) {
+  if (pick === 3) await openCalendar();
+  else if (pick >= 0) {
     const pw = new ListWidget();
     pw.setPadding(0, 0, 0, 0);
-    pw.url = SITE;
+    pw.url = OPEN_URL;
     const img = await monthImage();
     pw.backgroundImage = [drawSmall, drawMedium, drawLarge][pick](img);
     await [pw.presentSmall, pw.presentMedium, pw.presentLarge][pick].call(pw);
